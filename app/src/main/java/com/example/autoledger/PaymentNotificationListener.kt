@@ -7,20 +7,21 @@ import android.util.Log
 
 class PaymentNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.packageName != "com.tencent.mm") return
-        val e = sbn.notification.extras ?: return
-        val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val text = e.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-        val big = e.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
-        val combined = "$title $text $big"
-        Log.d("AutoLedger", "微信通知: $combined")
-        val parsed = PaymentParser.parse(combined) ?: return
-        if (parsed.amountCents <= 0) return
-        val key = "${parsed.amountCents}|${parsed.merchant}|${System.currentTimeMillis() / 60000}"
-        if (key == lastKey) return
-        lastKey = key
+        if (sbn == null) return
+        val source = when (sbn.packageName) {
+            "com.tencent.mm" -> "微信"
+            "com.eg.android.AlipayGphone" -> "支付宝"
+            else -> return
+        }
+        val e = sbn.notification?.extras ?: return
+        val combined = listOf(
+            e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
+            e.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+            e.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: "",
+            e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
+        ).joinToString(" ").trim()
+        Log.d("AutoLedger", "$source 通知: $combined")
+        val parsed = PaymentParser.parse(combined, source) ?: return
         OverlayManager.show(this, parsed)
     }
-
-    companion object { private var lastKey: String? = null }
 }
