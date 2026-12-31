@@ -76,7 +76,11 @@ object AlipayBillParser {
                 else -> "expense"
             }
             val amountRaw = row[iAmount].replace("¥", "").replace("￥", "").replace(",", "").trim()
-            val amountVal = amountRaw.toDoubleOrNull() ?: run { skipped++; continue }
+            val amountVal = amountRaw.toDoubleOrNull()
+if (amountVal == null) {
+    skipped++
+    continue
+}
             val cents = (amountVal * 100).toLong()
             if (cents <= 0) { skipped++; continue }
 
