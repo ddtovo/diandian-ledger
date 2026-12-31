@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">识别支付宝付款成功页面，自动弹出记账卡片</string>
+</resources>
