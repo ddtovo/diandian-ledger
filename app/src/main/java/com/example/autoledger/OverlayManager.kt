@@ -1,15 +1,19 @@
 package com.example.autoledger
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.*
+import android.widget.Button
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
 
 object OverlayManager {
     private var view: View? = null
@@ -29,6 +33,8 @@ object OverlayManager {
             dismiss()
             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             wm = windowManager
+            val prefs = context.getSharedPreferences("ledger_prefs", Context.MODE_PRIVATE)
+            val theme = GlassTheme.from(prefs.getString("theme", GlassTheme.LIQUID.key))
 
             var selectedCategory = event.category
             var selectedDirection = event.direction
@@ -36,74 +42,80 @@ object OverlayManager {
 
             val layout = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(36, 32, 36, 32)
-                background = roundedBg(0xFFFFFFFF.toInt(), 28f)
+                setPadding(Ui.dp(context, 20), Ui.dp(context, 18), Ui.dp(context, 20), Ui.dp(context, 18))
+                background = Ui.glassBg(context, theme, 26)
+                elevation = Ui.dp(context, 10).toFloat()
             }
-            val dirLabel = TextView(context).apply { text = if (selectedDirection == "income") "收入" else "支出"; textSize = 14f; setTextColor(0xFF666666.toInt()) }
-            layout.addView(dirLabel)
-            layout.addView(TextView(context).apply { text = "¥%.2f".format(event.amountCents / 100.0); textSize = 28f; setTextColor(0xFF1A1A1A.toInt()); setPadding(0, 6, 0, 4) })
-            layout.addView(TextView(context).apply { text = "${event.merchant} · ${event.source}"; textSize = 15f; setTextColor(0xFF555555.toInt()) })
-
-            val catLabel = TextView(context).apply { text = "分类：$selectedCategory"; textSize = 14f; setPadding(0, 14, 0, 6) }
+            layout.addView(Ui.text(context, if (selectedDirection == "income") "收入识别" else "支出识别", 12f, theme.accent, true))
+            layout.addView(Ui.text(context, "¥%.2f".format(event.amountCents / 100.0), 28f, theme.textMain, true).apply {
+                setPadding(0, Ui.dp(context, 6), 0, Ui.dp(context, 2))
+            })
+            layout.addView(Ui.text(context, "${event.merchant} · ${event.source}", 13f, theme.textSub))
+            val catLabel = Ui.text(context, "分类：$selectedCategory", 13f, theme.textMain, true).apply {
+                setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 6))
+            }
             layout.addView(catLabel)
+
             val scroll = HorizontalScrollView(context)
             val catRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             val cats = if (selectedDirection == "income") PaymentParser.incomeCategories else PaymentParser.allCategories
             for (cat in cats) {
                 val icon = PaymentParser.categoryIcons[cat] ?: "📦"
-                catRow.addView(Button(context).apply {
-                    text = "$icon$cat"; textSize = 12f
-                    setOnClickListener { selectedCategory = cat; catLabel.text = "分类：$selectedCategory" }
-                })
+                catRow.addView(Ui.pill(context, "$icon$cat", theme.pillBg, theme.textMain) {
+                    selectedCategory = cat
+                    catLabel.text = "分类：$selectedCategory"
+                }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 6) } })
             }
             scroll.addView(catRow); layout.addView(scroll)
 
-            val toggleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 6, 0, 6) }
-            toggleRow.addView(Button(context).apply {
-                text = "支出"; setOnClickListener {
-                    selectedDirection = "expense"
-                    if (!PaymentParser.allCategories.contains(selectedCategory)) selectedCategory = "其他"
-                    dirLabel.text = "支出"; catLabel.text = "分类：$selectedCategory"
-                }
-            })
-            toggleRow.addView(Button(context).apply {
-                text = "收入"; setOnClickListener {
-                    selectedDirection = "income"; selectedCategory = "收入"
-                    dirLabel.text = "收入"; catLabel.text = "分类：收入"
-                }
-            })
+            val toggleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 6)) }
+            toggleRow.addView(Ui.pill(context, "支出", if (selectedDirection == "expense") theme.accent else theme.pillBg, if (selectedDirection == "expense") Color.WHITE else theme.textMain) {
+                selectedDirection = "expense"
+                if (!PaymentParser.allCategories.contains(selectedCategory)) selectedCategory = "其他"
+                catLabel.text = "分类：$selectedCategory"
+            }.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = Ui.dp(context, 6) } })
+            toggleRow.addView(Ui.pill(context, "收入", if (selectedDirection == "income") theme.accent else theme.pillBg, if (selectedDirection == "income") Color.WHITE else theme.textMain) {
+                selectedDirection = "income"; selectedCategory = "收入"
+                catLabel.text = "分类：收入"
+            }.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
             layout.addView(toggleRow)
 
             val accounts = DbHelper(context).listAccounts()
-            val accLabel = TextView(context).apply { text = "账户：${accounts.firstOrNull()?.name ?: "微信"}"; textSize = 13f; setPadding(0, 4, 0, 6) }
-            layout.addView(accLabel)
-            val accRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            for (acc in accounts.take(4)) {
-                accRow.addView(Button(context).apply {
-                    text = acc.name.take(4); textSize = 11f
-                    setOnClickListener { selectedAccountId = acc.id; accLabel.text = "账户：${acc.name}" }
-                })
+            val accLabel = Ui.text(context, "账户：${accounts.firstOrNull()?.name ?: "默认账户"}", 12f, theme.textSub).apply {
+                setPadding(0, Ui.dp(context, 4), 0, Ui.dp(context, 4))
             }
-            layout.addView(accRow)
+            layout.addView(accLabel)
+            val accScroll = HorizontalScrollView(context)
+            val accRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (acc in accounts.take(6)) {
+                accRow.addView(Ui.pill(context, acc.name.take(6), theme.pillBg, theme.textMain) {
+                    selectedAccountId = acc.id; accLabel.text = "账户：${acc.name}"
+                }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 6) } })
+            }
+            accScroll.addView(accRow); layout.addView(accScroll)
 
-            val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            btnRow.addView(Button(context).apply {
-                text = "保存"; setOnClickListener {
-                    val ok = DbHelper(context).insert(
-                        amountCents = event.amountCents, direction = selectedDirection,
-                        merchant = event.merchant, note = event.note, source = event.source,
-                        category = selectedCategory, ledger = "日常账本",
-                        accountId = selectedAccountId, createdAt = event.createdAt
-                    )
-                    Toast.makeText(context, if (ok) "已记账：$selectedCategory" else "重复记录已跳过", Toast.LENGTH_SHORT).show()
-                    dismiss()
-                }
+            val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Ui.dp(context, 12), 0, 0) }
+            btnRow.addView(Ui.pill(context, "保存记账", theme.accent, Color.WHITE) {
+                val ok = DbHelper(context).insert(
+                    amountCents = event.amountCents, direction = selectedDirection,
+                    merchant = event.merchant, note = event.note, source = event.source,
+                    category = selectedCategory, ledger = prefs.getString("ledger_name", "日常账本") ?: "日常账本",
+                    accountId = selectedAccountId, createdAt = event.createdAt
+                )
+                Toast.makeText(context, if (ok) "已保存：$selectedCategory" else "重复记录已跳过", Toast.LENGTH_SHORT).show()
+                dismiss()
+            }.apply { layoutParams = LinearLayout.LayoutParams(0, Ui.dp(context, 42), 1f).apply { rightMargin = Ui.dp(context, 8) } })
+            btnRow.addView(Ui.pill(context, "忽略", theme.pillBg, theme.textSub) { dismiss() }.apply {
+                layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 76), Ui.dp(context, 42))
             })
-            btnRow.addView(Button(context).apply { text = "忽略"; setOnClickListener { dismiss() } })
             layout.addView(btnRow)
 
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-            val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.CENTER }
             try {
                 windowManager.addView(layout, params); view = layout
                 dismissRunnable = Runnable { dismiss() }; handler.postDelayed(dismissRunnable!!, 25000)
@@ -111,7 +123,6 @@ object OverlayManager {
         }
     }
 
-    private fun roundedBg(color: Int, radius: Float) = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(color); cornerRadius = radius }
     private fun dismiss() {
         dismissRunnable?.let { handler.removeCallbacks(it) }; dismissRunnable = null
         view?.let { try { wm?.removeView(it) } catch (_: Exception) {} }; view = null
