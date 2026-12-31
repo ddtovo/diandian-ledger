@@ -37,7 +37,7 @@ object Ui {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(c, radiusDp).toFloat()
             setColor(color)
-            if (strokeColor != 0 && strokeDp > 0) setStroke(dp(c, strokeDp), strokeColor)
+            if (strokeColor != 0 && strokeDp.toFloat() > 0f) setStroke(dp(c, strokeDp), strokeColor)
         }
 
     fun grad(c: Context, colors: IntArray, radiusDp: Number, ori: GradientDrawable.Orientation = GradientDrawable.Orientation.TL_BR): GradientDrawable =
@@ -95,9 +95,6 @@ object Ui {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(c, 1))
         }
 
-    fun dpLp(w: Int, h: Int, topDp: Int = 0, c: Context? = null): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(w, h).apply { if (c != null && topDp > 0) topMargin = dp(c, topDp) }
-
     fun lpMatch(c: Context? = null, topDp: Int = 0, bottomDp: Int = 0): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             if (c != null) {
@@ -118,14 +115,7 @@ object ColorUtils {
 }
 
 class BackdropView(c: Context, private val theme: GlassTheme) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val g = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    init {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && theme != GlassTheme.MINIMAL) {
-            setRenderEffect(RenderEffect.createBlurEffect(45f, 45f, Shader.TileMode.CLAMP))
-        }
-    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -187,10 +177,10 @@ class RingProgressView(c: Context, private val percent: Int, private val color: 
 
 class TrendChartView(c: Context, private val points: List<DailyStat>, private val maxDay: Int, private val accent: Int = 0xFF5B6CFF.toInt()) : View(c) {
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x185B6CFF; style = Paint.Style.FILL }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = Ui.dp(c, 2.2f).toFloat(); style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = Ui.dp(c, 2.2).toFloat(); style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1A5B6CFF; style = Paint.Style.FILL }
     private val dotOuter = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
-    private val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = Ui.dp(c, 1.8f).toFloat(); style = Paint.Style.STROKE }
+    private val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = Ui.dp(c, 1.8).toFloat(); style = Paint.Style.STROKE }
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14888888; strokeWidth = Ui.dp(c, 1).toFloat() }
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9AA1B2.toInt(); textSize = Ui.dp(c, 10).toFloat() }
 
@@ -224,8 +214,8 @@ class TrendChartView(c: Context, private val points: List<DailyStat>, private va
         fill.lineTo(xs.lastOrNull() ?: left, bottom); fill.close()
         canvas.drawPath(fill, fillPaint); canvas.drawPath(line, linePaint)
         for (i in xs.indices) {
-            canvas.drawCircle(xs[i], ys[i], Ui.dp(context, 3.2f).toFloat(), dotOuter)
-            canvas.drawCircle(xs[i], ys[i], Ui.dp(context, 3.2f).toFloat(), dotStroke)
+            canvas.drawCircle(xs[i], ys[i], Ui.dp(context, 3.2).toFloat(), dotOuter)
+            canvas.drawCircle(xs[i], ys[i], Ui.dp(context, 3.2).toFloat(), dotStroke)
         }
         val steps = if (dayCount <= 10) listOf(1, max(1, dayCount / 2), dayCount)
         else listOf(1, 5, 9, 13, 17, 21, 25, 29).filter { it <= dayCount }
@@ -288,7 +278,7 @@ class HeatmapView(c: Context, private val records: List<RecordItem>) : View(c) {
 }
 
 class NavIconView(c: Context, private val type: Int, var active: Boolean, private val colorInactive: Int, private val colorActive: Int) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(c, 1.8f).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(c, 1.8).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -305,7 +295,7 @@ class NavIconView(c: Context, private val type: Int, var active: Boolean, privat
 }
 
 class FeatureIconView(c: Context, private val type: Int, private val tint: Int) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tint; style = Paint.Style.STROKE; strokeWidth = Ui.dp(c, 1.8f).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tint; style = Paint.Style.STROKE; strokeWidth = Ui.dp(c, 1.8).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val bgp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.blend(tint, Color.WHITE, 0.86f); style = Paint.Style.FILL }
 
     override fun onDraw(canvas: Canvas) {
