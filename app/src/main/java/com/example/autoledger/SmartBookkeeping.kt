@@ -154,7 +154,8 @@ object SmartBookkeeping {
             val status = if (iStatus >= 0 && iStatus < row.size) row[iStatus].trim() else ""
             if (status.contains("关闭") || status.contains("失败") || status.contains("取消") || status.contains("等待") || status.equals("refunded", true)) { skipped++; continue }
             val amtRaw = if (iAmt >= 0 && iAmt < row.size) row[iAmt].replace("¥", "").replace("￥", "").replace(",", "").replace("元", "").trim() else ""
-            val amt = amtRaw.toDoubleOrNull() ?: run { skipped++; continue }
+            val amt = amtRaw.toDoubleOrNull()
+if (amt == null) { skipped++; continue }
             val cents = kotlin.math.abs(amt * 100).toLong()
             if (cents <= 0) { skipped++; continue }
 
